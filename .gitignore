@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Runtime data
+data/
+
+# Generated media
+*.mp4
+*.webm
+*.mov
+*.avi
+*.mkv
+
+# Test/render output
+output/
+tmp/
+test_output/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/

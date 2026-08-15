@@ -1,0 +1,27 @@
+services:
+
+  python-worker:
+
+    build:
+      context: /srv/dev-disk-by-uuid-8a9d9319-aa5a-4ce0-ab7f-ca104accb788/docker_volumes/python-worker
+
+    container_name: python-worker
+
+    restart: unless-stopped
+
+    networks:
+      - proxy-tier
+
+    volumes:
+      - /srv/dev-disk-by-uuid-8a9d9319-aa5a-4ce0-ab7f-ca104accb788/docker_volumes/python-worker/app:/app/app
+      - /srv/dev-disk-by-uuid-8a9d9319-aa5a-4ce0-ab7f-ca104accb788/docker_volumes/python-worker/scripts:/scripts
+      - /srv/dev-disk-by-uuid-8a9d9319-aa5a-4ce0-ab7f-ca104accb788/docker_volumes/python-worker/data:/data
+
+    expose:
+      - "8000"
+
+
+networks:
+
+  proxy-tier:
+    external: true
