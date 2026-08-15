@@ -15,7 +15,12 @@ class WideCamera(BaseCamera):
     DEFAULT_CAMERA_HEIGHT = 220
     DEFAULT_CAMERA_DISTANCE = 400
     DEFAULT_LOOK_AHEAD = 250
-    DEFAULT_PITCH = 58
+    DEFAULT_CENTER_LOOK_AHEAD_RATIO = 0.80
+    DEFAULT_MINIMUM_TURN_CENTER_LOOK_AHEAD_RATIO = 0.55
+    DEFAULT_TURN_START_DEGREES = 20
+    DEFAULT_FULL_TURN_DEGREES = 90
+    DEFAULT_TURN_MEASUREMENT_WINDOW = 2
+    DEFAULT_PITCH = 55
 
     DEFAULT_POSITION_SMOOTHING = 0.08
     DEFAULT_BEARING_SMOOTHING = 0.06
@@ -45,6 +50,13 @@ class WideCamera(BaseCamera):
             )
         )
 
+        self.center_look_ahead_ratio = float(
+            options.get(
+                "center_look_ahead_ratio",
+                self.DEFAULT_CENTER_LOOK_AHEAD_RATIO,
+            )
+        )
+
         self.pitch = float(
             options.get(
                 "pitch",
@@ -71,6 +83,76 @@ class WideCamera(BaseCamera):
                 "height_smoothing",
                 self.DEFAULT_HEIGHT_SMOOTHING,
             )
+        )
+
+    def calculate_turn_strength(
+        self,
+        points,
+        index,
+    ):
+        window = self.DEFAULT_TURN_MEASUREMENT_WINDOW
+
+        if (
+            index < window
+            or index + window >= len(points)
+        ):
+            return 0.0
+
+        incoming_bearing = self.bearing_between(
+            points[index - window],
+            points[index],
+        )
+
+        outgoing_bearing = self.bearing_between(
+            points[index],
+            points[index + window],
+        )
+
+        angular_difference = (
+            outgoing_bearing
+            - incoming_bearing
+            + 180
+        ) % 360 - 180
+
+        return abs(angular_difference)
+
+    def calculate_effective_center_look_ahead_ratio(
+        self,
+        turn_strength,
+    ):
+        if turn_strength <= self.DEFAULT_TURN_START_DEGREES:
+            return self.center_look_ahead_ratio
+
+        if turn_strength >= self.DEFAULT_FULL_TURN_DEGREES:
+            return self.DEFAULT_MINIMUM_TURN_CENTER_LOOK_AHEAD_RATIO
+
+        turn_progress = (
+            (
+                turn_strength
+                - self.DEFAULT_TURN_START_DEGREES
+            )
+            /
+            (
+                self.DEFAULT_FULL_TURN_DEGREES
+                - self.DEFAULT_TURN_START_DEGREES
+            )
+        )
+
+        ratio = (
+            self.center_look_ahead_ratio
+            - turn_progress
+            * (
+                self.center_look_ahead_ratio
+                - self.DEFAULT_MINIMUM_TURN_CENTER_LOOK_AHEAD_RATIO
+            )
+        )
+
+        return max(
+            self.DEFAULT_MINIMUM_TURN_CENTER_LOOK_AHEAD_RATIO,
+            min(
+                self.center_look_ahead_ratio,
+                ratio,
+            ),
         )
 
     def build_path(
@@ -252,11 +334,22 @@ class WideCamera(BaseCamera):
             # Map center farther ahead
             # ---------------------------------------------
 
+            turn_strength = self.calculate_turn_strength(
+                points,
+                index,
+            )
+
+            center_look_ahead_ratio = (
+                self.calculate_effective_center_look_ahead_ratio(
+                    turn_strength
+                )
+            )
+
             center_look_ahead_points = max(
                 1,
                 int(
                     look_ahead_points
-                    * 0.65
+                    * center_look_ahead_ratio
                 ),
             )
 
