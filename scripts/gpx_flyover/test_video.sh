@@ -7,7 +7,7 @@ API_BASE="http://127.0.0.1:8000/api/v1"
 PROJECT_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 UPLOADS_DIR="$PROJECT_ROOT/data/uploads"
 
-DEFAULT_DURATION=5
+DEFAULT_DURATION=15
 FPS=12
 POLL_SECONDS=2
 

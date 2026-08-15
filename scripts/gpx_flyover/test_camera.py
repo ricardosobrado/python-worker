@@ -110,6 +110,7 @@ async def main():
                         21.0120,
                         52.2320,
                         130,
+                        130,
                         42
                         );
 
@@ -132,6 +133,12 @@ async def main():
             raise AssertionError(
                 "MapLibre did not apply "
                 "the requested camera pitch."
+            )
+
+        if result["bearing"] != 130:
+            raise AssertionError(
+                "MapLibre did not apply "
+                "the requested camera bearing."
             )
 
         await browser.close()

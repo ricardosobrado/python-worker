@@ -17,12 +17,13 @@ echo
 # 1. Python syntax
 # --------------------------------------------------
 
-echo "[1/4] Python syntax validation..."
+echo "[1/5] Python syntax validation..."
 
 docker exec "$CONTAINER" python -m py_compile \
     "$PROJECT_DIR/task.py" \
     "$PROJECT_DIR/cameras/base.py" \
     "$PROJECT_DIR/cameras/chase.py" \
+    "$PROJECT_DIR/cameras/wide.py" \
     "$PROJECT_DIR/cameras/__init__.py"
 
 if [ $? -eq 0 ]; then
@@ -38,7 +39,7 @@ echo
 # 2. Camera import
 # --------------------------------------------------
 
-echo "[2/4] Camera import test..."
+echo "[2/5] Camera import test..."
 
 docker exec "$CONTAINER" sh -c "
     cd '$PROJECT_DIR' &&
@@ -58,10 +59,30 @@ fi
 echo
 
 # --------------------------------------------------
-# 3. Camera tests
+# 3. Deterministic camera-frame contract tests
 # --------------------------------------------------
 
-echo "[3/4] Camera tests..."
+echo "[3/5] Camera frame contract tests..."
+
+docker exec "$CONTAINER" sh -c "
+    cd '$PROJECT_DIR' &&
+    python test_camera_frames.py
+"
+
+if [ $? -eq 0 ]; then
+    echo "      PASS"
+else
+    echo "      FAIL"
+    FAILED=1
+fi
+
+echo
+
+# --------------------------------------------------
+# 4. Browser camera test
+# --------------------------------------------------
+
+echo "[4/5] Browser camera test..."
 
 docker exec "$CONTAINER" sh -c "
     cd '$PROJECT_DIR' &&
@@ -78,10 +99,10 @@ fi
 echo
 
 # --------------------------------------------------
-# 4. Task module import
+# 5. Task module import
 # --------------------------------------------------
 
-echo "[4/4] Task module import..."
+echo "[5/5] Task module import..."
 
 docker exec "$CONTAINER" sh -c "
     cd '$PROJECT_DIR' &&

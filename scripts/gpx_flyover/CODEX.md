@@ -50,8 +50,12 @@ The project currently contains:
 - task.py
 - flyover.html
 - test_camera.py
+- test_camera_frames.py
+- test_all.sh
+- test_video.sh
 - cameras/base.py
 - cameras/chase.py
+- cameras/wide.py
 - cameras/__init__.py
 
 Camera architecture:
@@ -59,7 +63,7 @@ Camera architecture:
 BaseCamera
     |
     +-- ChaseCamera
-    |
+    +-- WideCamera
     +-- future camera implementations
 
 Camera creation is handled by:
@@ -76,6 +80,9 @@ BaseCamera defines the camera interface.
 
 ChaseCamera implements a cinematic camera following behind the route.
 
+WideCamera implements a wider cinematic view using larger distance, altitude,
+and look-ahead defaults.
+
 Current chase camera parameters include:
 
 - height
@@ -85,7 +92,7 @@ Current chase camera parameters include:
 - bearing_smoothing
 - height_smoothing
 
-The camera produces frames containing:
+Camera frames contain:
 
 - runner position
 - camera position
@@ -129,9 +136,10 @@ flyover.html contains:
 window.setCameraFrame(...)
 
 The current implementation converts camera altitude into a MapLibre zoom value
-and uses a fixed pitch.
+and applies the frame-provided bearing and pitch.
 
-We are currently working toward making camera orientation configurable.
+Pitch is configurable through camera options and defaults to 58 degrees for
+both current camera modes, preserving the v0.3.2 visual baseline by default.
 
 ## Important project history
 
@@ -207,9 +215,9 @@ from cameras import create_camera
 
 Continue development toward v0.4.
 
-The immediate camera-development goal is to improve the cinematic camera system,
-including configurable camera pitch/orientation and additional camera modes,
-while preserving the working v0.3.2 baseline.
+The immediate camera-development goal is to improve cinematic camera behavior
+and add camera modes while preserving the working v0.3.2 baseline. Frame-driven
+pitch is implemented; roll and full free-camera positioning are not.
 
 ## Workflow
 
@@ -365,3 +373,24 @@ VISUAL CHECK
 PASS / FAIL
 
 Never make many unrelated changes before testing.
+
+
+## Development Approval Policy
+
+Codex must use a two-step implementation process.
+
+Before modifying files:
+1. Inspect the relevant implementation.
+2. Propose a plan.
+3. Identify affected files and regression risks.
+4. Wait for explicit user approval.
+
+After approval:
+1. Implement only the approved change.
+2. Run the relevant automated tests.
+3. Run test_all.sh.
+4. Do not generate a video unless explicitly requested.
+5. Do not commit changes.
+6. Report the changes and test results.
+
+Git commits are controlled by the user.
