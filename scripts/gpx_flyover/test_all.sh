@@ -17,14 +17,18 @@ echo
 # 1. Python syntax
 # --------------------------------------------------
 
-echo "[1/5] Python syntax validation..."
+echo "[1/10] Python syntax validation..."
 
 docker exec "$CONTAINER" python -m py_compile \
     "$PROJECT_DIR/task.py" \
     "$PROJECT_DIR/cameras/base.py" \
     "$PROJECT_DIR/cameras/chase.py" \
     "$PROJECT_DIR/cameras/wide.py" \
-    "$PROJECT_DIR/cameras/__init__.py"
+    "$PROJECT_DIR/cameras/__init__.py" \
+    "$PROJECT_DIR/camera_config.py" \
+    "$PROJECT_DIR/test_camera_config.py" \
+    "$PROJECT_DIR/test_task_pipeline.py" \
+    "$PROJECT_DIR/prototypes/test_physical_camera.py"
 
 if [ $? -eq 0 ]; then
     echo "      PASS"
@@ -39,7 +43,7 @@ echo
 # 2. Camera import
 # --------------------------------------------------
 
-echo "[2/5] Camera import test..."
+echo "[2/10] Camera import test..."
 
 docker exec "$CONTAINER" sh -c "
     cd '$PROJECT_DIR' &&
@@ -62,7 +66,7 @@ echo
 # 3. Deterministic camera-frame contract tests
 # --------------------------------------------------
 
-echo "[3/5] Camera frame contract tests..."
+echo "[3/10] Camera frame contract tests..."
 
 docker exec "$CONTAINER" sh -c "
     cd '$PROJECT_DIR' &&
@@ -82,7 +86,7 @@ echo
 # 4. Browser camera test
 # --------------------------------------------------
 
-echo "[4/5] Browser camera test..."
+echo "[4/10] Browser camera test..."
 
 docker exec "$CONTAINER" sh -c "
     cd '$PROJECT_DIR' &&
@@ -99,10 +103,47 @@ fi
 echo
 
 # --------------------------------------------------
-# 5. Task module import
+# 5. Physical camera prototype diagnostic
 # --------------------------------------------------
 
-echo "[5/5] Task module import..."
+echo "[5/10] Physical camera prototype diagnostic..."
+
+docker exec "$CONTAINER" sh -c "
+    cd '$PROJECT_DIR' &&
+    python prototypes/test_physical_camera.py
+"
+
+if [ $? -eq 0 ]; then
+    echo "      PASS"
+else
+    echo "      FAIL"
+    FAILED=1
+fi
+
+echo
+
+# --------------------------------------------------
+# 6. Extracted physical-camera core
+# --------------------------------------------------
+
+echo "[6/10] Extracted physical-camera core..."
+
+docker exec "$CONTAINER" sh -c "cd '$PROJECT_DIR' && python test_physical_camera_core.py"
+
+if [ $? -eq 0 ]; then echo "      PASS"; else echo "      FAIL"; FAILED=1; fi
+
+echo
+
+echo "[7/10] Physical renderer browser contract..."
+docker exec "$CONTAINER" sh -c "cd '$PROJECT_DIR' && python test_physical_renderer.py"
+if [ $? -eq 0 ]; then echo "      PASS"; else echo "      FAIL"; FAILED=1; fi
+echo
+
+# --------------------------------------------------
+# 7. Task module import
+# --------------------------------------------------
+
+echo "[8/10] Task module import..."
 
 docker exec "$CONTAINER" sh -c "
     cd '$PROJECT_DIR' &&
@@ -112,6 +153,28 @@ print(\"task.py import OK\")
 '
 "
 
+if [ $? -eq 0 ]; then
+    echo "      PASS"
+else
+    echo "      FAIL"
+    FAILED=1
+fi
+
+echo
+
+echo "[9/10] Camera configuration tests..."
+docker exec "$CONTAINER" sh -c "cd '$PROJECT_DIR' && python test_camera_config.py"
+if [ $? -eq 0 ]; then
+    echo "      PASS"
+else
+    echo "      FAIL"
+    FAILED=1
+fi
+
+echo
+
+echo "[10/10] Task camera pipeline tests..."
+docker exec "$CONTAINER" sh -c "cd '$PROJECT_DIR' && python test_task_pipeline.py"
 if [ $? -eq 0 ]; then
     echo "      PASS"
 else

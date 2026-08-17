@@ -1,4 +1,5 @@
 import asyncio
+import math
 import os
 import subprocess
 import tempfile
@@ -9,6 +10,9 @@ import numpy as np
 from playwright.async_api import async_playwright
 
 from cameras import create_camera
+from cameras.base import BaseCamera
+from camera_config import normalize_camera_config
+from physical_camera import PhysicalCameraTrajectory, RoutePath, curvature_aware_distances, uniform_distances
 
 
 DESCRIPTION = (
@@ -31,6 +35,8 @@ HTML_TEMPLATE = (
 
 DEFAULT_FPS = 12
 DEFAULT_DURATION_SECONDS = 15
+
+PHYSICAL_FRAME_NUMERIC_FIELDS = ("camera_lat", "camera_lon", "camera_altitude", "target_lat", "target_lon", "target_altitude", "center_lat", "center_lon", "center_altitude", "runner_lat", "runner_lon", "runner_altitude", "bearing", "physical_pitch")
 
 
 # ---------------------------------------------------------
@@ -191,9 +197,8 @@ def get_options(options: dict):
         {},
     )
 
-    camera_mode = camera.get(
-        "mode",
-        "chase",
+    camera_config = normalize_camera_config(
+        camera,
     )
 
     fps = int(
@@ -212,15 +217,76 @@ def get_options(options: dict):
 
     return {
 
-        "camera": camera,
+        "camera": dict(
+            camera_config.legacy_options
+        ),
 
-        "camera_mode": camera_mode,
+        "camera_mode": camera_config.mode,
+
+        "camera_pipeline": camera_config.pipeline,
+
+        "physical_camera_config": camera_config,
 
         "fps": fps,
 
         "duration": duration,
 
     }
+
+
+def _validate_physical_frames(frames, distances, route, frame_count):
+    if len(frames) != frame_count or len(distances) != frame_count:
+        raise RuntimeError("Physical camera frame count does not match the requested frame count.")
+    if not distances or not math.isclose(distances[0], 0.0, abs_tol=1e-9) or not math.isclose(distances[-1], route.total_distance_m, abs_tol=1e-9):
+        raise RuntimeError("Physical route distances must span the route endpoints.")
+    if any(current < previous for previous, current in zip(distances, distances[1:])):
+        raise RuntimeError("Physical route distances must be monotonic.")
+    for index, frame in enumerate(frames):
+        for field in PHYSICAL_FRAME_NUMERIC_FIELDS:
+            value = frame.get(field)
+            if not isinstance(value, (int, float)) or not math.isfinite(value):
+                raise RuntimeError(f"Physical camera frame {index} contains an invalid {field}.")
+        for latitude_field, longitude_field in (("camera_lat", "camera_lon"), ("target_lat", "target_lon"), ("center_lat", "center_lon"), ("runner_lat", "runner_lon")):
+            if not -90.0 <= frame[latitude_field] <= 90.0 or not -180.0 <= frame[longitude_field] <= 180.0:
+                raise RuntimeError(f"Physical camera frame {index} contains invalid coordinates.")
+
+
+def build_physical_camera_frames(raw_points, frame_count, config):
+    """Build validated physical frames and their cumulative route distances."""
+    if config.pipeline != "physical":
+        raise ValueError("Physical frame construction requires the physical pipeline.")
+    route = RoutePath(raw_points)
+    if config.timing_mode == "uniform":
+        distances = uniform_distances(route.total_distance_m, frame_count)
+    elif config.timing_mode == "curvature":
+        canonical_distances = uniform_distances(route.total_distance_m, max(2, int(math.ceil(route.total_distance_m)) + 1))
+        canonical_frames = PhysicalCameraTrajectory(route, config.physical_policy).build_frames(canonical_distances)
+        distances = curvature_aware_distances(canonical_distances, canonical_frames, frame_count, config.curvature_weight)
+    else:
+        raise ValueError(f"Unsupported physical timing mode: {config.timing_mode}")
+    frames = PhysicalCameraTrajectory(route, config.physical_policy).build_frames(distances)
+    _validate_physical_frames(frames, distances, route, frame_count)
+    return distances, frames
+
+
+def physical_frame_diagnostics(frames):
+    pitches = [frame["physical_pitch"] for frame in frames]
+    target_distances = [BaseCamera.distance_between((frame["camera_lat"], frame["camera_lon"], 0.0), (frame["target_lat"], frame["target_lon"], 0.0)) for frame in frames]
+    bearings = [BaseCamera.bearing_between((frame["camera_lat"], frame["camera_lon"], 0.0), (frame["target_lat"], frame["target_lon"], 0.0)) for frame in frames]
+    deltas = [abs((current - previous + 180.0) % 360.0 - 180.0) for previous, current in zip(bearings, bearings[1:])]
+    return {"minimum_physical_pitch": min(pitches), "maximum_physical_pitch": max(pitches), "minimum_camera_to_target_distance": min(target_distances), "maximum_camera_to_target_distance": max(target_distances), "maximum_physical_view_bearing_delta": max(deltas, default=0.0), "any_physical_pitch_above_60": any(pitch > 60.0 for pitch in pitches), "any_renderer_pitch_clamped": False, "any_invalid_renderer_state": False}
+
+
+def _validate_physical_renderer_diagnostics(diagnostics):
+    for state in ("calculated", "actual"):
+        values = diagnostics.get(state)
+        center = values.get("center") if isinstance(values, dict) else None
+        if not isinstance(center, list) or len(center) != 2 or not all(isinstance(value, (int, float)) and math.isfinite(value) for value in center) or not -180.0 <= center[0] <= 180.0 or not -90.0 <= center[1] <= 90.0:
+            raise RuntimeError(f"Physical renderer returned an invalid {state} center.")
+        for field in ("zoom", "bearing", "pitch"):
+            value = values.get(field)
+            if not isinstance(value, (int, float)) or not math.isfinite(value):
+                raise RuntimeError(f"Physical renderer returned an invalid {state} {field}.")
 
 
 # ---------------------------------------------------------
@@ -240,6 +306,10 @@ async def render_video(
     camera_options = options["camera"]
 
     camera_mode = options["camera_mode"]
+
+    camera_pipeline = options["camera_pipeline"]
+
+    physical_config = options["physical_camera_config"]
 
 
     # -----------------------------------------------------
@@ -272,39 +342,58 @@ async def render_video(
     )
 
 
-    # -----------------------------------------------------
-    # Resample GPX
-    #
-    # We create one GPX point per video frame.
-    # -----------------------------------------------------
+    physical_diagnostics = None
 
-    points = resample_points(
-        raw_points,
-        frame_count,
-    )
+    if camera_pipeline == "legacy":
 
+        # -------------------------------------------------
+        # Resample GPX
+        #
+        # We create one GPX point per video frame.
+        # -------------------------------------------------
 
-    # -----------------------------------------------------
-    # Create camera
-    #
-    # The renderer does not know how the camera works.
-    #
-    # This is the important v0.4 architectural change.
-    # -----------------------------------------------------
-
-    camera = create_camera(
-        camera_mode,
-        camera_options,
-    )
+        points = resample_points(
+            raw_points,
+            frame_count,
+        )
 
 
-    # -----------------------------------------------------
-    # Build camera path
-    # -----------------------------------------------------
+        # -------------------------------------------------
+        # Create camera
+        #
+        # The renderer does not know how the camera works.
+        #
+        # This is the important v0.4 architectural change.
+        # -------------------------------------------------
 
-    camera_frames = camera.build_path(
-        points
-    )
+        camera = create_camera(
+            camera_mode,
+            camera_options,
+        )
+
+
+        # -------------------------------------------------
+        # Build camera path
+        # -------------------------------------------------
+
+        camera_frames = camera.build_path(
+            points
+        )
+
+    elif camera_pipeline == "physical":
+        _, camera_frames = build_physical_camera_frames(
+            raw_points,
+            frame_count,
+            physical_config,
+        )
+        physical_diagnostics = physical_frame_diagnostics(
+            camera_frames,
+        )
+
+    else:
+        raise RuntimeError(
+            f"Unsupported camera pipeline: {camera_pipeline}"
+        )
 
 
     # -----------------------------------------------------
@@ -480,37 +569,62 @@ async def render_video(
                 # Update camera
                 # -----------------------------------------
 
-                await page.evaluate(
+                if camera_pipeline == "legacy":
+                    await page.evaluate(
 
-                    """
-                    camera => {
+                        """
+                        camera => {
 
-                        window.setCameraFrame(
+                            window.setCameraFrame(
 
-                            camera.camera_lon,
+                                camera.camera_lon,
 
-                            camera.camera_lat,
+                                camera.camera_lat,
 
-                            camera.camera_altitude,
+                                camera.camera_altitude,
 
-                            camera.center_lon,
+                                camera.center_lon,
 
-                            camera.center_lat,
+                                camera.center_lat,
 
-                            camera.center_altitude,
+                                camera.center_altitude,
 
-                            camera.bearing,
+                                camera.bearing,
 
-                            camera.pitch
+                                camera.pitch
 
-                        );
+                            );
 
-                    }
-                    """,
+                        }
+                        """,
 
-                    camera_frame,
+                        camera_frame,
 
-                )
+                    )
+                else:
+                    await page.evaluate(
+                        "camera => window.setPhysicalCameraFrame(camera)",
+                        camera_frame,
+                    )
+                    renderer_diagnostics = await page.evaluate(
+                        "window.getPhysicalCameraDiagnostics()"
+                    )
+                    _validate_physical_renderer_diagnostics(
+                        renderer_diagnostics,
+                    )
+                    physical_diagnostics[
+                        "any_renderer_pitch_clamped"
+                    ] = (
+                        physical_diagnostics[
+                            "any_renderer_pitch_clamped"
+                        ]
+                        or bool(
+                            renderer_diagnostics.get(
+                                "flags",
+                                {},
+                            ).get("pitch_clamped", False)
+                        )
+                    )
 
 
                 # -----------------------------------------
@@ -593,6 +707,8 @@ async def render_video(
 
         )
 
+    return physical_diagnostics
+
 
 # ---------------------------------------------------------
 # Worker entry point
@@ -611,7 +727,6 @@ def run(payload: dict) -> dict:
         )
 
     )
-
 
     # -----------------------------------------------------
     # GPX input
@@ -673,7 +788,7 @@ def run(payload: dict) -> dict:
     # Render
     # -----------------------------------------------------
 
-    asyncio.run(
+    physical_diagnostics = asyncio.run(
 
         render_video(
 
@@ -692,7 +807,7 @@ def run(payload: dict) -> dict:
     # Result
     # -----------------------------------------------------
 
-    return {
+    result = {
 
         "filename":
             output_filename,
@@ -717,3 +832,8 @@ def run(payload: dict) -> dict:
             options["camera"],
 
     }
+
+    if physical_diagnostics is not None:
+        result["physical_diagnostics"] = physical_diagnostics
+
+    return result

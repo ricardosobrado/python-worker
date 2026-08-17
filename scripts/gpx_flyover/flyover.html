@@ -406,6 +406,86 @@ window.setCameraFrame = function(
 
 
 /*
+ * Set a physical geographic camera.  This is independent from the legacy
+ * frame setter above and is not selected by task.py yet.
+ */
+window.__physicalCameraLast = null;
+
+function assertPhysicalFinite(value, label) {
+    if (!Number.isFinite(value)) {
+        throw new Error(`${label} must be finite`);
+    }
+}
+
+function assertPhysicalCoordinate(longitude, latitude, label) {
+    assertPhysicalFinite(longitude, `${label} longitude`);
+    assertPhysicalFinite(latitude, `${label} latitude`);
+    if (longitude < -180 || longitude > 180 || latitude < -90 || latitude > 90) {
+        throw new Error(`${label} is outside geographic bounds`);
+    }
+}
+
+function physicalCoordinateArray(coordinate) {
+    return typeof coordinate.toArray === "function"
+        ? coordinate.toArray()
+        : [coordinate.lng, coordinate.lat];
+}
+
+window.setPhysicalCameraFrame = function(frame) {
+    const requested = {
+        camera: {
+            coordinates: [frame.camera_lon, frame.camera_lat],
+            altitude: frame.camera_altitude
+        },
+        target: {
+            coordinates: [frame.target_lon, frame.target_lat],
+            altitude: frame.target_altitude
+        }
+    };
+
+    assertPhysicalCoordinate(...requested.camera.coordinates, "Camera position");
+    assertPhysicalCoordinate(...requested.target.coordinates, "Target position");
+    assertPhysicalFinite(requested.camera.altitude, "Camera altitude");
+    assertPhysicalFinite(requested.target.altitude, "Target altitude");
+
+    if (typeof map.calculateCameraOptionsFromTo !== "function") {
+        throw new Error("MapLibre calculateCameraOptionsFromTo is unavailable");
+    }
+
+    const cameraOptions = map.calculateCameraOptionsFromTo(
+        requested.camera.coordinates,
+        requested.camera.altitude,
+        requested.target.coordinates,
+        requested.target.altitude
+    );
+    const center = physicalCoordinateArray(cameraOptions.center);
+    assertPhysicalCoordinate(center[0], center[1], "Calculated center");
+    assertPhysicalFinite(cameraOptions.zoom, "Calculated zoom");
+    assertPhysicalFinite(cameraOptions.bearing, "Calculated bearing");
+    assertPhysicalFinite(cameraOptions.pitch, "Calculated pitch");
+
+    window.__physicalCameraLast = {
+        requested: requested,
+        calculated: { center: center, zoom: cameraOptions.zoom, bearing: cameraOptions.bearing, pitch: cameraOptions.pitch }
+    };
+    map.jumpTo(cameraOptions);
+};
+
+window.getPhysicalCameraDiagnostics = function() {
+    if (!window.__physicalCameraLast) {
+        throw new Error("No physical camera frame has been set");
+    }
+    const actual = { center: map.getCenter().toArray(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() };
+    return {
+        requested: window.__physicalCameraLast.requested,
+        calculated: window.__physicalCameraLast.calculated,
+        actual: actual,
+        flags: { pitch_clamped: Math.abs(actual.pitch - window.__physicalCameraLast.calculated.pitch) > 0.000001 }
+    };
+};
+
+
+/*
  * Wait until the map has rendered the
  * current camera position.
  */

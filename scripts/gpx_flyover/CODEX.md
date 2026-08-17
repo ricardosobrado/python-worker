@@ -118,6 +118,18 @@ map.freeCameraOptions === undefined
 Therefore DO NOT introduce FreeCameraOptions unless the MapLibre version is
 explicitly upgraded and tested.
 
+The extracted `physical_camera/` core is validated but is not yet connected to
+`task.py`. It uses `calculateCameraOptionsFromTo()`, not FreeCameraOptions.
+The `camera.pipeline` option is validated as `legacy` or `physical`; legacy is
+the default production path. Physical production execution uses RoutePath,
+uniform or curvature-aware timing, PhysicalCameraTrajectory, and
+`setPhysicalCameraFrame()`. Physical policies remain centrally defined and use
+shared default curvature timing weight 5; A/B tooling remains under
+`prototypes/`.
+Production `flyover.html` now exposes `setPhysicalCameraFrame(frame)` using
+`calculateCameraOptionsFromTo()`; task.py does not select it yet. Its Chase and
+Wide browser fixtures pass without pitch clamping, and A/B tooling reuses it.
+
 The current renderer uses the standard MapLibre camera API:
 
 map.jumpTo()
@@ -138,8 +150,22 @@ window.setCameraFrame(...)
 The current implementation converts camera altitude into a MapLibre zoom value
 and applies the frame-provided bearing and pitch.
 
-Pitch is configurable through camera options and defaults to 58 degrees for
-both current camera modes, preserving the v0.3.2 visual baseline by default.
+Pitch is configurable through legacy camera options. Chase defaults to 58
+degrees; Wide defaults to 55 degrees.
+
+## Camera pipeline configuration
+
+`camera.pipeline` defaults to `legacy`. Legacy accepts the existing camera
+geometry, smoothing, pitch, and Wide composition options unchanged.
+
+`camera.pipeline: "physical"` validates `mode: "chase" | "wide"`, maps the
+mode to the centrally defined `CHASE_POLICY` or `WIDE_POLICY`, and accepts only
+`timing_mode: "uniform" | "curvature"` and a finite non-negative
+`curvature_weight` (default `5.0`). Physical geometry is not job-configurable.
+Physical execution is enabled. It never falls back silently to legacy if its
+trajectory or renderer validation fails. Explicit video generation remains
+user-requested through the normal job flow or `test_video.sh`; that script
+continues to use legacy by default.
 
 ## Important project history
 
