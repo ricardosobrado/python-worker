@@ -174,6 +174,8 @@ preserves ordinary physical Wide exactly. The profile uses output-independent
 canonical severe-fold detection, atomic feasibility/fallback, and the frozen
 fold-overview shot. It is invalid with legacy or Chase. The browser renderer
 remains unaware of cinematic policy and receives only final physical geometry.
+Its permanent regression coverage uses deterministic synthetic routes under
+`test_fixtures/`; normal automated tests do not require uploaded GPX files.
 
 ## Important project history
 

@@ -54,7 +54,8 @@ Camera creation is handled by `create_camera(mode, options)`.
   legacy-option preservation, and cinematic-profile validation.
 - `test_cinematic_pipeline.py` validates the production detector, immutable
   profile, planner, fallback, metadata, default identity, timing independence,
-  and accepted-prototype parity.
+  and cinematic geometry using self-contained synthetic routes from
+  `test_fixtures/`; it does not depend on worker upload storage.
 - `test_video.sh` is the explicit end-to-end rendering tool; it is not run by
   `test_all.sh`.
 

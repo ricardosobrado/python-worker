@@ -29,6 +29,8 @@ docker exec "$CONTAINER" python -m py_compile \
     "$PROJECT_DIR/test_camera_config.py" \
     "$PROJECT_DIR/test_task_pipeline.py" \
     "$PROJECT_DIR/test_cinematic_pipeline.py" \
+    "$PROJECT_DIR/test_fixtures/__init__.py" \
+    "$PROJECT_DIR/test_fixtures/cinematic_routes.py" \
     "$PROJECT_DIR/physical_camera/canonical_data.py" \
     "$PROJECT_DIR/physical_camera/cinematic_events.py" \
     "$PROJECT_DIR/physical_camera/event_detection.py" \
