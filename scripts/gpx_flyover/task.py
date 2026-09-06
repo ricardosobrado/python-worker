@@ -12,7 +12,14 @@ from playwright.async_api import async_playwright
 from cameras import create_camera
 from cameras.base import BaseCamera
 from camera_config import normalize_camera_config
-from physical_camera import PhysicalCameraTrajectory, RoutePath, curvature_aware_distances, uniform_distances
+from physical_camera import (
+    FOLD_OVERVIEW_V1,
+    PhysicalCameraTrajectory,
+    RoutePath,
+    build_cinematic_plan,
+    curvature_aware_distances,
+    uniform_distances,
+)
 
 
 DESCRIPTION = (
@@ -343,6 +350,11 @@ async def render_video(
 
 
     physical_diagnostics = None
+    cinematic_diagnostics = None
+    renderer_calculated_pitches = []
+    renderer_actual_pitches = []
+    renderer_bearing_errors = []
+    renderer_pitch_errors = []
 
     if camera_pipeline == "legacy":
 
@@ -381,11 +393,32 @@ async def render_video(
         )
 
     elif camera_pipeline == "physical":
-        _, camera_frames = build_physical_camera_frames(
-            raw_points,
-            frame_count,
-            physical_config,
-        )
+        if physical_config.cinematic_events == FOLD_OVERVIEW_V1.name:
+            route = RoutePath(raw_points)
+            cinematic_plan = build_cinematic_plan(
+                route,
+                physical_config.physical_policy,
+                frame_count,
+                fps,
+                physical_config.timing_mode,
+                physical_config.curvature_weight,
+                FOLD_OVERVIEW_V1,
+            )
+            camera_distances = cinematic_plan.runner_distances
+            camera_frames = cinematic_plan.frames
+            _validate_physical_frames(
+                camera_frames,
+                camera_distances,
+                route,
+                frame_count,
+            )
+            cinematic_diagnostics = cinematic_plan.diagnostics
+        else:
+            _, camera_frames = build_physical_camera_frames(
+                raw_points,
+                frame_count,
+                physical_config,
+            )
         physical_diagnostics = physical_frame_diagnostics(
             camera_frames,
         )
@@ -612,6 +645,30 @@ async def render_video(
                     _validate_physical_renderer_diagnostics(
                         renderer_diagnostics,
                     )
+                    calculated = renderer_diagnostics["calculated"]
+                    actual = renderer_diagnostics["actual"]
+                    intended_bearing = BaseCamera.bearing_between(
+                        (
+                            camera_frame["camera_lat"],
+                            camera_frame["camera_lon"],
+                            0.0,
+                        ),
+                        (
+                            camera_frame["target_lat"],
+                            camera_frame["target_lon"],
+                            0.0,
+                        ),
+                    )
+                    renderer_calculated_pitches.append(calculated["pitch"])
+                    renderer_actual_pitches.append(actual["pitch"])
+                    renderer_bearing_errors.append(abs(
+                        (actual["bearing"] - intended_bearing + 180.0)
+                        % 360.0
+                        - 180.0
+                    ))
+                    renderer_pitch_errors.append(abs(
+                        actual["pitch"] - camera_frame["physical_pitch"]
+                    ))
                     physical_diagnostics[
                         "any_renderer_pitch_clamped"
                     ] = (
@@ -655,6 +712,30 @@ async def render_video(
 
 
             await browser.close()
+
+        if physical_diagnostics is not None:
+            physical_diagnostics.update({
+                "minimum_calculated_renderer_pitch": min(
+                    renderer_calculated_pitches
+                ),
+                "maximum_calculated_renderer_pitch": max(
+                    renderer_calculated_pitches
+                ),
+                "minimum_actual_renderer_pitch": min(
+                    renderer_actual_pitches
+                ),
+                "maximum_actual_renderer_pitch": max(
+                    renderer_actual_pitches
+                ),
+                "maximum_intended_actual_bearing_error": max(
+                    renderer_bearing_errors,
+                    default=0.0,
+                ),
+                "maximum_intended_actual_pitch_error": max(
+                    renderer_pitch_errors,
+                    default=0.0,
+                ),
+            })
 
 
         # -------------------------------------------------
@@ -707,7 +788,7 @@ async def render_video(
 
         )
 
-    return physical_diagnostics
+    return physical_diagnostics, cinematic_diagnostics
 
 
 # ---------------------------------------------------------
@@ -788,7 +869,7 @@ def run(payload: dict) -> dict:
     # Render
     # -----------------------------------------------------
 
-    physical_diagnostics = asyncio.run(
+    physical_diagnostics, cinematic_diagnostics = asyncio.run(
 
         render_video(
 
@@ -835,5 +916,8 @@ def run(payload: dict) -> dict:
 
     if physical_diagnostics is not None:
         result["physical_diagnostics"] = physical_diagnostics
+
+    if cinematic_diagnostics is not None:
+        result["cinematic_diagnostics"] = cinematic_diagnostics
 
     return result

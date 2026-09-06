@@ -10,6 +10,11 @@ from physical_camera.policies import (
     DEFAULT_CURVATURE_WEIGHT,
     PhysicalCameraPolicy,
 )
+from physical_camera.cinematic_events import (
+    CINEMATIC_EVENTS_OFF,
+    FOLD_OVERVIEW_V1,
+    VALID_CINEMATIC_EVENT_PROFILES,
+)
 
 
 LEGACY_PIPELINE = "legacy"
@@ -34,6 +39,7 @@ VALID_TIMING_MODES = frozenset({
 PHYSICAL_ONLY_OPTIONS = frozenset({
     "timing_mode",
     "curvature_weight",
+    "cinematic_events",
 })
 
 
@@ -63,6 +69,7 @@ class CameraConfiguration:
     timing_mode: str | None = None
     curvature_weight: float | None = None
     physical_policy: PhysicalCameraPolicy | None = None
+    cinematic_events: str | None = None
 
 
 def _reject_present_options(
@@ -156,6 +163,7 @@ def normalize_camera_config(
         "mode",
         "timing_mode",
         "curvature_weight",
+        "cinematic_events",
     })
 
     if unsupported_options:
@@ -194,6 +202,25 @@ def normalize_camera_config(
         else WIDE_POLICY
     )
 
+    cinematic_events = raw_camera.get(
+        "cinematic_events",
+        CINEMATIC_EVENTS_OFF,
+    )
+
+    if cinematic_events not in VALID_CINEMATIC_EVENT_PROFILES:
+        raise ValueError(
+            "camera.cinematic_events must be one of: off, fold_overview_v1"
+        )
+
+    if (
+        cinematic_events == FOLD_OVERVIEW_V1.name
+        and mode != FOLD_OVERVIEW_V1.camera_mode
+    ):
+        raise ValueError(
+            "camera.cinematic_events 'fold_overview_v1' requires "
+            "camera.pipeline 'physical' and camera.mode 'wide'"
+        )
+
     return CameraConfiguration(
         pipeline=pipeline,
         mode=mode,
@@ -201,4 +228,5 @@ def normalize_camera_config(
         timing_mode=timing_mode,
         curvature_weight=curvature_weight,
         physical_policy=physical_policy,
+        cinematic_events=cinematic_events,
     )

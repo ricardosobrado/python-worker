@@ -87,6 +87,17 @@ def main():
     wide = normalize_camera_config({"pipeline": "physical", "mode": "wide"})
     assert chase.physical_policy is CHASE_POLICY
     assert wide.physical_policy is WIDE_POLICY
+    assert wide.cinematic_events == "off"
+    cinematic = get_options({
+        "camera": {
+            "pipeline": "physical",
+            "mode": "wide",
+            "timing_mode": "curvature",
+            "curvature_weight": 5,
+            "cinematic_events": "fold_overview_v1",
+        },
+    })
+    assert cinematic["physical_camera_config"].cinematic_events == "fold_overview_v1"
     assert_physical_sequence(raw_points, "uniform")
     assert_physical_sequence(raw_points, "curvature")
     assert_physical_sequence(route_fixture(include_duplicate=True), "curvature")

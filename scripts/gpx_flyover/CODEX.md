@@ -118,17 +118,18 @@ map.freeCameraOptions === undefined
 Therefore DO NOT introduce FreeCameraOptions unless the MapLibre version is
 explicitly upgraded and tested.
 
-The extracted `physical_camera/` core is validated but is not yet connected to
-`task.py`. It uses `calculateCameraOptionsFromTo()`, not FreeCameraOptions.
+The `physical_camera/` core is connected to `task.py` as the explicit physical
+pipeline. It uses `calculateCameraOptionsFromTo()`, not FreeCameraOptions.
 The `camera.pipeline` option is validated as `legacy` or `physical`; legacy is
 the default production path. Physical production execution uses RoutePath,
 uniform or curvature-aware timing, PhysicalCameraTrajectory, and
 `setPhysicalCameraFrame()`. Physical policies remain centrally defined and use
 shared default curvature timing weight 5; A/B tooling remains under
 `prototypes/`.
-Production `flyover.html` now exposes `setPhysicalCameraFrame(frame)` using
-`calculateCameraOptionsFromTo()`; task.py does not select it yet. Its Chase and
-Wide browser fixtures pass without pitch clamping, and A/B tooling reuses it.
+Production `flyover.html` exposes `setPhysicalCameraFrame(frame)` using
+`calculateCameraOptionsFromTo()`; task.py selects it for physical jobs. Its
+Chase and Wide browser fixtures pass without pitch clamping, and A/B tooling
+reuses it.
 
 The current renderer uses the standard MapLibre camera API:
 
@@ -166,6 +167,13 @@ Physical execution is enabled. It never falls back silently to legacy if its
 trajectory or renderer validation fails. Explicit video generation remains
 user-requested through the normal job flow or `test_video.sh`; that script
 continues to use legacy by default.
+
+Physical Wide also supports the explicitly opt-in, versioned
+`camera.cinematic_events: "fold_overview_v1"` profile. Omission or `"off"`
+preserves ordinary physical Wide exactly. The profile uses output-independent
+canonical severe-fold detection, atomic feasibility/fallback, and the frozen
+fold-overview shot. It is invalid with legacy or Chase. The browser renderer
+remains unaware of cinematic policy and receives only final physical geometry.
 
 ## Important project history
 

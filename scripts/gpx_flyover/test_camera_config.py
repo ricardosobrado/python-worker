@@ -68,12 +68,27 @@ def test_physical_defaults_and_policies():
     assert chase.curvature_weight == DEFAULT_CURVATURE_WEIGHT
     assert chase.physical_policy is CHASE_POLICY
     assert dict(chase.legacy_options) == {}
+    assert chase.cinematic_events == "off"
 
     wide = normalize_camera_config({
         "pipeline": "physical",
         "mode": "wide",
     })
     assert wide.physical_policy is WIDE_POLICY
+
+    explicit_off = normalize_camera_config({
+        "pipeline": "physical",
+        "mode": "wide",
+        "cinematic_events": "off",
+    })
+    assert explicit_off.cinematic_events == "off"
+
+    cinematic = normalize_camera_config({
+        "pipeline": "physical",
+        "mode": "wide",
+        "cinematic_events": "fold_overview_v1",
+    })
+    assert cinematic.cinematic_events == "fold_overview_v1"
 
 
 def test_physical_timing_validation():
@@ -139,6 +154,26 @@ def test_pipeline_specific_options_are_not_silent():
     assert_raises_value_error(
         {"pipeline": "physical", "turn_start_degrees": 20},
         "Camera pipeline 'physical'",
+    )
+    assert_raises_value_error(
+        {"cinematic_events": "fold_overview_v1"},
+        "Camera pipeline 'legacy'",
+    )
+    assert_raises_value_error(
+        {
+            "pipeline": "physical",
+            "mode": "chase",
+            "cinematic_events": "fold_overview_v1",
+        },
+        "requires camera.pipeline 'physical' and camera.mode 'wide'",
+    )
+    assert_raises_value_error(
+        {
+            "pipeline": "physical",
+            "mode": "wide",
+            "cinematic_events": "other",
+        },
+        "camera.cinematic_events",
     )
 
 

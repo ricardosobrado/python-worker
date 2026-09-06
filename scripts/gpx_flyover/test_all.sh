@@ -28,6 +28,12 @@ docker exec "$CONTAINER" python -m py_compile \
     "$PROJECT_DIR/camera_config.py" \
     "$PROJECT_DIR/test_camera_config.py" \
     "$PROJECT_DIR/test_task_pipeline.py" \
+    "$PROJECT_DIR/test_cinematic_pipeline.py" \
+    "$PROJECT_DIR/physical_camera/canonical_data.py" \
+    "$PROJECT_DIR/physical_camera/cinematic_events.py" \
+    "$PROJECT_DIR/physical_camera/event_detection.py" \
+    "$PROJECT_DIR/physical_camera/frame_planner.py" \
+    "$PROJECT_DIR/physical_camera/shots/fold_overview.py" \
     "$PROJECT_DIR/prototypes/test_physical_camera.py"
 
 if [ $? -eq 0 ]; then
@@ -174,7 +180,7 @@ fi
 echo
 
 echo "[10/10] Task camera pipeline tests..."
-docker exec "$CONTAINER" sh -c "cd '$PROJECT_DIR' && python test_task_pipeline.py"
+docker exec "$CONTAINER" sh -c "cd '$PROJECT_DIR' && python test_task_pipeline.py && python test_cinematic_pipeline.py"
 if [ $? -eq 0 ]; then
     echo "      PASS"
 else

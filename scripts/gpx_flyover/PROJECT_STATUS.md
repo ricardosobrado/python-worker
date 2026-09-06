@@ -2,7 +2,7 @@
 
 ## Version
 
-v0.4 development
+v0.5.0 production migration
 
 ## Known working baseline
 
@@ -27,6 +27,10 @@ Camera creation is handled by `create_camera(mode, options)`.
 - frame-driven pitch from camera options through `task.py` to MapLibre
 - MapLibre standard-camera rendering through `map.jumpTo()`
 - normal uploaded-file job pipeline and `test_video.sh`
+- production physical Chase/Wide pipeline using RoutePath, distance-aware
+  smoothing, curvature-aware timing, and `calculateCameraOptionsFromTo()`
+- explicitly opt-in physical Wide `fold_overview_v1` cinematic profile
+- output-independent canonical severe-fold detection and atomic fallback
 
 ## Current camera modes
 
@@ -38,8 +42,6 @@ Camera creation is handled by `create_camera(mode, options)`.
 - improved cinematic camera behavior
 - additional camera modes
 - optional future orientation fields such as roll
-- extracted, validated `physical_camera/` core; it is not yet wired into
-  `task.py`, so legacy rendering remains the production default
 - enabled project-level `camera.pipeline`: `legacy` (default) or `physical`
 
 ## Test infrastructure
@@ -49,7 +51,10 @@ Camera creation is handled by `create_camera(mode, options)`.
 - `test_camera_frames.py` validates Chase and Wide frame contracts.
 - `test_camera.py` validates MapLibre bearing and pitch handoff.
 - `test_camera_config.py` validates pipeline, physical timing, policy mapping,
-  legacy-option preservation, and the physical execution guard.
+  legacy-option preservation, and cinematic-profile validation.
+- `test_cinematic_pipeline.py` validates the production detector, immutable
+  profile, planner, fallback, metadata, default identity, timing independence,
+  and accepted-prototype parity.
 - `test_video.sh` is the explicit end-to-end rendering tool; it is not run by
   `test_all.sh`.
 
@@ -63,9 +68,9 @@ MapLibre receives center, zoom, bearing, and pitch. The camera's calculated
 latitude/longitude is reduced to altitude-derived zoom rather than being a
 direct MapLibre free-camera position.
 
-The physical prototype instead uses `calculateCameraOptionsFromTo()` with
-RoutePath, distance-aware smoothing, and shared curvature weight 5. It has
-been visually validated for Chase and Wide, but remains inactive in production.
+The physical pipeline uses `calculateCameraOptionsFromTo()` with RoutePath,
+distance-aware smoothing, and shared curvature weight 5. Chase and Wide have
+been visually validated through the normal production job path.
 
 `flyover.html` exposes a tested physical-camera entry point using
 `calculateCameraOptionsFromTo()`. task.py now selects it for the physical
@@ -84,6 +89,12 @@ curvature weight of 5. Physical failures are explicit and never fall back to
 legacy. Legacy remains supported and unchanged; videos are still generated only
 on explicit user request.
 
+`fold_overview_v1` is available only for physical Wide and must be requested
+explicitly. Its detector and shot constants are frozen in an immutable,
+versioned profile. If a complete cinematic allocation is infeasible, it returns
+ordinary physical Wide atomically with a machine-readable reason. Multi-event
+cinematography is not implemented; ambiguous multiple-event routes fall back.
+
 Roll is not implemented.
 
 ## Last validated
@@ -93,4 +104,5 @@ explicit test video and visual comparison against the v0.3.2 baseline.
 
 ## Next task
 
-Continue cinematic-camera development while preserving the v0.3.2 baseline.
+Complete production validation and commit review for `fold_overview_v1` while
+retaining legacy and ordinary physical modes as rollback paths.
