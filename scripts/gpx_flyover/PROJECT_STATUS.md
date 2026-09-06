@@ -2,7 +2,7 @@
 
 ## Version
 
-v0.5.0 production migration
+v0.5.2 prototype cleanup
 
 ## Known working baseline
 
@@ -58,6 +58,9 @@ Camera creation is handled by `create_camera(mode, options)`.
   `test_fixtures/`; it does not depend on worker upload storage.
 - `test_video.sh` is the explicit end-to-end rendering tool; it is not run by
   `test_all.sh`.
+- Historical physical-camera and cinematic experiments are summarized in
+  `docs/camera_research_history.md`. Mandatory tests use supported production
+  modules rather than executable prototype sources.
 
 ## Known limitations
 
@@ -105,5 +108,5 @@ explicit test video and visual comparison against the v0.3.2 baseline.
 
 ## Next task
 
-Complete production validation and commit review for `fold_overview_v1` while
-retaining legacy and ordinary physical modes as rollback paths.
+Maintain the released `fold_overview_v1` profile and production regression
+coverage while retaining legacy and ordinary physical modes as rollback paths.

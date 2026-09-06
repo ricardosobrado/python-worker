@@ -124,12 +124,12 @@ The `camera.pipeline` option is validated as `legacy` or `physical`; legacy is
 the default production path. Physical production execution uses RoutePath,
 uniform or curvature-aware timing, PhysicalCameraTrajectory, and
 `setPhysicalCameraFrame()`. Physical policies remain centrally defined and use
-shared default curvature timing weight 5; A/B tooling remains under
-`prototypes/`.
+shared default curvature timing weight 5. Historical camera research is
+summarized in `docs/camera_research_history.md`; no mandatory test depends on
+prototype code.
 Production `flyover.html` exposes `setPhysicalCameraFrame(frame)` using
 `calculateCameraOptionsFromTo()`; task.py selects it for physical jobs. Its
-Chase and Wide browser fixtures pass without pitch clamping, and A/B tooling
-reuses it.
+Chase and Wide browser fixtures pass without pitch clamping.
 
 The current renderer uses the standard MapLibre camera API:
 
@@ -184,6 +184,7 @@ Versions:
 v0.3
 v0.3.2
 v0.4 development
+v0.5 physical cinematic production
 
 v0.3.2 was a working baseline.
 
@@ -249,11 +250,9 @@ from cameras import create_camera
 
 ## Current goal
 
-Continue development toward v0.4.
-
-The immediate camera-development goal is to improve cinematic camera behavior
-and add camera modes while preserving the working v0.3.2 baseline. Frame-driven
-pitch is implemented; roll and full free-camera positioning are not.
+Maintain the released physical camera and `fold_overview_v1` behavior while
+keeping Legacy and ordinary physical modes as rollback paths. Frame-driven
+pitch is implemented; roll is not.
 
 ## Workflow
 

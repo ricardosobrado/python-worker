@@ -17,7 +17,7 @@ echo
 # 1. Python syntax
 # --------------------------------------------------
 
-echo "[1/10] Python syntax validation..."
+echo "[1/9] Python syntax validation..."
 
 docker exec "$CONTAINER" python -m py_compile \
     "$PROJECT_DIR/task.py" \
@@ -35,8 +35,7 @@ docker exec "$CONTAINER" python -m py_compile \
     "$PROJECT_DIR/physical_camera/cinematic_events.py" \
     "$PROJECT_DIR/physical_camera/event_detection.py" \
     "$PROJECT_DIR/physical_camera/frame_planner.py" \
-    "$PROJECT_DIR/physical_camera/shots/fold_overview.py" \
-    "$PROJECT_DIR/prototypes/test_physical_camera.py"
+    "$PROJECT_DIR/physical_camera/shots/fold_overview.py"
 
 if [ $? -eq 0 ]; then
     echo "      PASS"
@@ -51,7 +50,7 @@ echo
 # 2. Camera import
 # --------------------------------------------------
 
-echo "[2/10] Camera import test..."
+echo "[2/9] Camera import test..."
 
 docker exec "$CONTAINER" sh -c "
     cd '$PROJECT_DIR' &&
@@ -74,7 +73,7 @@ echo
 # 3. Deterministic camera-frame contract tests
 # --------------------------------------------------
 
-echo "[3/10] Camera frame contract tests..."
+echo "[3/9] Camera frame contract tests..."
 
 docker exec "$CONTAINER" sh -c "
     cd '$PROJECT_DIR' &&
@@ -94,7 +93,7 @@ echo
 # 4. Browser camera test
 # --------------------------------------------------
 
-echo "[4/10] Browser camera test..."
+echo "[4/9] Browser camera test..."
 
 docker exec "$CONTAINER" sh -c "
     cd '$PROJECT_DIR' &&
@@ -111,30 +110,10 @@ fi
 echo
 
 # --------------------------------------------------
-# 5. Physical camera prototype diagnostic
+# 5. Extracted physical-camera core
 # --------------------------------------------------
 
-echo "[5/10] Physical camera prototype diagnostic..."
-
-docker exec "$CONTAINER" sh -c "
-    cd '$PROJECT_DIR' &&
-    python prototypes/test_physical_camera.py
-"
-
-if [ $? -eq 0 ]; then
-    echo "      PASS"
-else
-    echo "      FAIL"
-    FAILED=1
-fi
-
-echo
-
-# --------------------------------------------------
-# 6. Extracted physical-camera core
-# --------------------------------------------------
-
-echo "[6/10] Extracted physical-camera core..."
+echo "[5/9] Extracted physical-camera core..."
 
 docker exec "$CONTAINER" sh -c "cd '$PROJECT_DIR' && python test_physical_camera_core.py"
 
@@ -142,7 +121,7 @@ if [ $? -eq 0 ]; then echo "      PASS"; else echo "      FAIL"; FAILED=1; fi
 
 echo
 
-echo "[7/10] Physical renderer browser contract..."
+echo "[6/9] Physical renderer browser contract..."
 docker exec "$CONTAINER" sh -c "cd '$PROJECT_DIR' && python test_physical_renderer.py"
 if [ $? -eq 0 ]; then echo "      PASS"; else echo "      FAIL"; FAILED=1; fi
 echo
@@ -151,7 +130,7 @@ echo
 # 7. Task module import
 # --------------------------------------------------
 
-echo "[8/10] Task module import..."
+echo "[7/9] Task module import..."
 
 docker exec "$CONTAINER" sh -c "
     cd '$PROJECT_DIR' &&
@@ -170,7 +149,7 @@ fi
 
 echo
 
-echo "[9/10] Camera configuration tests..."
+echo "[8/9] Camera configuration tests..."
 docker exec "$CONTAINER" sh -c "cd '$PROJECT_DIR' && python test_camera_config.py"
 if [ $? -eq 0 ]; then
     echo "      PASS"
@@ -181,7 +160,7 @@ fi
 
 echo
 
-echo "[10/10] Task camera pipeline tests..."
+echo "[9/9] Task camera pipeline tests..."
 docker exec "$CONTAINER" sh -c "cd '$PROJECT_DIR' && python test_task_pipeline.py && python test_cinematic_pipeline.py"
 if [ $? -eq 0 ]; then
     echo "      PASS"
